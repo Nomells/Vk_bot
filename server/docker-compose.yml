@@ -1,0 +1,35 @@
+﻿services:
+  server:
+    build: ./server
+    container_name: vk_bot_server
+    restart: always
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./app.db
+      - CREATOR_ID=572560846  # Замените на ваш реальный ID, если нужно
+    volumes:
+      # Монтируем ТОЛЬКО файлы данных, чтобы не перезаписать код приложения
+      - ./server/app.db:/app/app.db
+      - ./server/logs:/app/logs
+      - ./server/backups:/app/backups
+    ports:
+      - "8000:8000"
+    networks:
+      - vk_bot_net
+
+  client:
+    build: ./client
+    container_name: vk_bot_client
+    restart: always
+    environment:
+      - VK_BOT_TOKEN=ваш_токен_вк_бота  # Вставьте сюда реальный токен бота!
+      - SERVER_URL=http://server:8000
+    volumes:
+      - ./client/logs:/app/logs
+    depends_on:
+      - server
+    networks:
+      - vk_bot_net
+
+networks:
+  vk_bot_net:
+    driver: bridge

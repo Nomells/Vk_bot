@@ -1,0 +1,16 @@
+vkbottle
+aiohttp
+python-dotenv
+truststore
+loguru
+fastapi
+uvicorn
+sqlalchemy
+aiosqlite
+pydantic
+python-dotenv
+pandas
+xlsxwriter
+openpyxl
+vkbottle
+aiohttp

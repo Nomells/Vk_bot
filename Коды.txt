@@ -1,0 +1,78 @@
+1.from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker, AsyncSession
+from sqlalchemy.orm import DeclarativeBase
+import os
+
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./app.db")
+engine = create_async_engine(DATABASE_URL, echo=False)
+async_session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+
+class Base(DeclarativeBase):
+    pass
+
+#async def get_db():
+   async with async_session() as session:
+       yield session
+
+2.Напиши код снова полность:
+from app.services.roles import get_user_role, set_role, demote_user, parse_target_id, ROLE_LEVELS, ROLE_NAME_MAP
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from app.models.message import Message
+from app.models.processed_update import ProcessedUpdate
+from app.models.user import User
+from app.schemas.action import Action
+from app.schemas.event import EventIn
+from app.services.commands import handle_command, handle_callback
+from app.services.fsm import get_state, reset_state
+from app.services.todo import add_todo
+
+async def get_or_create_user(db: AsyncSession, platform: str, platform_id: str) -> User:
+    result = await db.execute(select(User).where(User.platform_id == platform_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        user = User(platform=platform, platform_id=platform_id)
+        db.add(user)
+        await db.commit()
+        await db.refresh(user)
+    return user
+
+async def process_event(db: AsyncSession, event: EventIn) -> list[Action]:
+    try:
+        if event.update_id:
+            existing = await db.execute(
+                select(ProcessedUpdate).where(ProcessedUpdate.update_id == event.update_id)
+            )
+            if existing.scalar_one_or_none():
+                return []
+        user = await get_or_create_user(db, event.platform, event.user_id)
+        if event.event_type == "message" and event.text:
+            db.add(Message(user_id=user.id, text=event.text, direction="in"))
+            await db.commit()
+        actions = await _dispatch(db, user, event)
+        if event.update_id:
+            db.add(ProcessedUpdate(update_id=event.update_id))
+            await db.commit()
+        return actions
+    except Exception as e:
+        await db.rollback()
+        print(f"Ошибка: {e}")
+        import traceback
+        traceback.print_exc()
+        return []
+
+async def _dispatch(db: AsyncSession, user: User, event: EventIn) -> list[Action]:
+    chat_id = event.chat_id
+    if event.event_type == "callback":
+        return await handle_callback(db, user, chat_id, event.callback_data, message_id=event.message_id)
+    text = (event.text or "").strip()
+    state = await get_state(db, user.id)
+    if text.startswith("/"):
+        await reset_state(db, user.id)
+        return await handle_command(db, user, chat_id, text)
+    if state == "waiting_todo_text":
+        if not text:
+            return [Action(type="send_message", chat_id=chat_id, text="Пустая задача. Введите текст:")]
+        await add_todo(db, user.id, text)
+        await reset_state(db, user.id)
+        return [Action(type="send_message", chat_id=chat_id, text=f"✅ Задача добавлена: {text}")]
+    return [Action(type="send_message", chat_id=chat_id, text="Используйте /help для списка команд.")]

@@ -1,0 +1,15 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+sqlalchemy[asyncio]
+aiosqlite
+alembic
+python-dotenv
+httpx
+pytest
+pytest-asyncio
+asyncpg
+pandas
+xlsxwriter
+openpyxl

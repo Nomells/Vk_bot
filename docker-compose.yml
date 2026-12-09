@@ -1,0 +1,38 @@
+services:
+  server:
+    build:
+      context: .                     # Собираем из корневой папки
+      dockerfile: server/Dockerfile  # Используем Dockerfile из папки server
+    container_name: vk_bot_server
+    restart: always
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./app.db
+      - CREATOR_ID=572560846
+    volumes:
+      - ./server/app.db:/app/app.db
+      - ./server/logs:/app/logs
+      - ./server/backups:/app/backups
+    ports:
+      - "8000:8000"
+    networks:
+      - vk_bot_net
+
+  client:
+    build:
+      context: .
+      dockerfile: client/Dockerfile
+    container_name: vk_bot_client
+    restart: always
+    environment:
+      - vk1.a.T6h8lH1NChXgYMdty05B5Fbo-OHqi7o6ln2s2vfLMLjgdLyQRD133vxgup7nxxua6iy0y7BAHiOlUkrVA3Gc0BMPjV_VhTaPtxoBpqAcDlE5ZN7z9qcgSPlyHP1sti1Ii0D6FOMIJom74t-c20xy6Eb3buU9kavtdjB45aU4-rV3moUJsFbsALYutz4l1SKghPXTKZdIZzd4dGqNGCWWrg
+      - SERVER_URL=http://server:8000
+    volumes:
+      - ./client/logs:/app/logs
+    depends_on:
+      - server
+    networks:
+      - vk_bot_net
+
+networks:
+  vk_bot_net:
+    driver: bridge
